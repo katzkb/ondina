@@ -2,7 +2,7 @@
 // documentSymbol の実測の形（name は識別子だけ、関数は kind 6、クラスと同名のコンストラクタが kind 9 で混ざる）を固定する。
 import { describe, expect, it } from 'vitest';
 import type { Hunk } from '@ondina/model';
-import { chooseProbeTargets, findDeclarationPosition, findProbePosition, symbolName, type DocumentSymbol } from '../src/lsp/targets.js';
+import { chooseProbeTargets, findCallablePositions, findDeclarationPosition, findProbePosition, symbolName, type DocumentSymbol } from '../src/lsp/targets.js';
 
 const hunk = (id: string, path: string, symbolFqName: string, symbolKind: Hunk['symbolKind'], kind: Hunk['kind'] = 'none'): Hunk => ({
   id,
@@ -136,6 +136,37 @@ describe('findProbePosition', () => {
       { name: 'helper', kind: 6, selectionRange: { start: { line: 5, character: 4 } } },
     ];
     expect(findProbePosition(tree, 'helper')).toEqual({ line: 5, character: 4 });
+  });
+});
+
+describe('findCallablePositions', () => {
+  const order: DocumentSymbol[] = [
+    {
+      name: 'Order',
+      kind: 5,
+      selectionRange: { start: { line: 2, character: 6 } },
+      children: [
+        // kind 7 = Property（rowMapper のような body 付きの val。2026-12-08 実測）
+        { name: 'discount', kind: 7, selectionRange: { start: { line: 5, character: 8 } } },
+        { name: 'applyDiscount', kind: 6, selectionRange: { start: { line: 7, character: 8 } } },
+        { name: 'total', kind: 6, selectionRange: { start: { line: 12, character: 8 } } },
+      ],
+    },
+  ];
+
+  it('プロパティは自分の名前の位置を返す（kotlin-lsp はそこで読んでいる関数を返す。#48）', () => {
+    expect(findCallablePositions(order, 'discount')).toEqual([{ line: 5, character: 8 }]);
+  });
+
+  it('クラスは中の関数の位置だけを返す（プロパティは含めない）', () => {
+    expect(findCallablePositions(order, 'Order')).toEqual([
+      { line: 7, character: 8 },
+      { line: 12, character: 8 },
+    ]);
+  });
+
+  it('関数は自分の位置を返す', () => {
+    expect(findCallablePositions(order, 'applyDiscount')).toEqual([{ line: 7, character: 8 }]);
   });
 });
 
