@@ -445,7 +445,7 @@ kbd{font:500 10.5px var(--mono);padding:0 4px;margin-left:4px;border:1px solid c
 /* 読む場所の番号の丸（コースの同じファイルの 2 か所以上。2026-10-19）。行番号の左に置くので、そのときだけ最初の列を広げる。「+」が上に重なる */
 .diff.fv-body.pl{grid-template-columns:66px 48px minmax(0,1fr)}
 .diff.fv-body.sbs.pl{grid-template-columns:66px minmax(0,1fr) 48px minmax(0,1fr)}
-.fv-body .pdot{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:18px;height:18px;font-size:10px;cursor:pointer}
+.fv-body .pdot{position:absolute;left:4px;top:1.5px;width:18px;height:18px;font-size:10px;cursor:pointer}
 .fv-body .pdot.now{box-shadow:0 0 0 2px var(--accent-soft)}
 .diff.fv-body.pl .o{opacity:.5}
 .fv-body .mrow{display:contents}
@@ -1080,7 +1080,7 @@ kbd{font:500 10.5px var(--mono);padding:0 4px;margin-left:4px;border:1px solid c
 .diff .ln.ck.on,.diff .cd.ck.on{background-image:linear-gradient(color-mix(in srgb,var(--chk) 26%,transparent),color-mix(in srgb,var(--chk) 26%,transparent))}
 .diff .cd.ck.on{box-shadow:inset 3px 0 0 var(--chk)}
 .diff .ln.ck{color:var(--text)}
-.fv-body .cnums{position:absolute;left:2px;top:50%;transform:translateY(-50%);display:flex;gap:2px}
+.fv-body .cnums{position:absolute;left:2px;top:2.5px;display:flex;gap:2px}
 .fv-body .cnums .cnum{width:16px;height:16px;font-size:10px}
 /* 停留所の右の列 */
 .rcol .schecks{display:flex;flex-direction:column;gap:6px}
