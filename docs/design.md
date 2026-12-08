@@ -1238,9 +1238,9 @@ Cases producing unavailable and reason text:
 
 Call relationships have gaps. **“Not called” and “not retrieved” differ**, so attach `Symbol.edgesMeasured: false` to changed symbols for which `prepareCallHierarchy` gave no response. `analyze` prints their count to stderr (principle 2).
 
-**Functions taking or returning `@JvmInline value class` never appear in call relationships** (return types measured 6/6):
+**Functions taking or returning a `@JvmInline value class` (functions whose JVM names get mangled) appear in call relationships from kotlin-lsp 271.3588.0 on** (measured 2026-12-08). On earlier versions (263.4702.0 to 271.2085.0), `prepareCallHierarchy` returned `[]` and such functions never appeared in call relationships at all (return types measured 6/6 on 2026-09-22):
 
-| Declaration | Return type | `prepareCallHierarchy` |
+| Declaration | Return type | `prepareCallHierarchy` (up to 271.2085.0) |
 |---|---|---|
 | `Order.total()` | `Money` (value class) | `[]` |
 | `Money.plus` / `minus` / `times` / `compareTo` | value class members | `[]` |
@@ -1249,9 +1249,16 @@ Call relationships have gaps. **“Not called” and “not retrieved” differ*
 | `ApplyDiscountUseCase.execute(...)` | `Order` | 1 item |
 | `OrderRepositoryImpl.save(Order)` | None (Unit) | 1 item |
 
-`Order.total()` is actually called by `OrderTest`, yet absent even from the caller's `outgoingCalls`.
+`Order.total()` is actually called by `OrderTest`, yet it was absent even from the caller's `outgoingCalls`. The cause is JVM name mangling (a function with a value class parameter or return type gets a suffixed JVM name), and `@JvmName` made it answer (2026-11-15, measured for both parameter and return types on 271.2085.0).
 
-The cause is JVM name mangling (a function with a value class parameter or return type gets a suffixed JVM name), and `@JvmName` makes it answer (2026-11-15, measured for both parameter and return types on kotlin-lsp 271.2085.0). `textDocument/references` still answers, so **incoming calls to such a function are filled from references** (2026-11-16). The declaration enclosing each reference position (function or constructor, else property, else class, innermost first) becomes the caller of a `kind: 'call'` edge. The caller's name is the file's `package` line plus the declaration's dotted name, which yields the same FQ name as a call hierarchy item (positions in files that cannot be read are dropped). A reference from a test file becomes `kind: 'test'` only when the enclosing declaration is a changed test function (matching plain `incomingCalls`, which never returns tests). Zero references still counts as measured, so `edgesMeasured: true`; it stays `false` only when references were not measured. Class and property hunks are not filled. **Outgoing calls from such a function remain unmeasured** (they are not edges when the callee is unchanged). The base-side call relationships (step 1 of the flow map) ask references only for functions that got no answer and are filled the same way.
+Measured on 271.3588.0 (2026-12-08, all of `src/main` in a Kotlin + Spring Boot repository for trying things out: 210 functions, 63 of them with a value class parameter or return type):
+
+- `prepareCallHierarchy` answers for all 63. The only empty answers were 10 property getters, which have nothing to do with value classes
+- `outgoingCalls`: of the 77 call sites in the bodies of the 63 functions (counted by asking `definition` for the function name of each semantic token), 2 do not appear. Both call companion functions that have no value class (such as `SubscriptionResponse.from`)
+- `incomingCalls`: of the 77 caller/callee pairs where the caller has a value class, 0 are missing (40 pairs where the callee has a value class, 37 where it does not)
+- Analyzing 2 PRs of the same repository, only classes and properties failed to get call relationships (0 functions). The line from a service function that takes a value class ID to an unchanged repository (`InvoiceLookupService.findDetail` → `SubscriptionRepository.findById`) appears on both head and base
+
+**The fill from references (2026-11-16) stays.** Incoming calls to a function that `prepareCallHierarchy` did not answer are built from `textDocument/references`. The declaration enclosing each reference position (function or constructor, else property, else class, innermost first) becomes the caller of a `kind: 'call'` edge. The caller's name is the file's `package` line plus the declaration's dotted name, which yields the same FQ name as a call hierarchy item (positions in files that cannot be read are dropped). A reference from a test file becomes `kind: 'test'` only when the enclosing declaration is a changed test function (matching plain `incomingCalls`, which never returns tests). Zero references still counts as measured, so `edgesMeasured: true`; it stays `false` only when references were not measured. Class and property hunks are not filled. The base-side call relationships (step 1 of the flow map) ask references only for functions that got no answer and are filled the same way. On 271.3588.0 almost no function goes unanswered, so this fill rarely does anything. **Outgoing calls from an unanswered function are not filled.** This does not happen on 271.3588.0, so the approach of asking `definition` for the names in the function body was not built (2026-12-08). If a version regresses and it happens again, the edges to unchanged functions disappear.
 
 Other things that do not become edges: operators (`subtotal - discount`), instance property reads (`order.discount`), constructors (`Order(...)`). **Companion property reads (`Money.Companion.ZERO`) do appear as edges**.
 

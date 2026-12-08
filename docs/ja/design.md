@@ -1238,9 +1238,9 @@ unavailable になる場合と理由の文:
 
 呼び出し関係には穴がある。**「呼ばれていない」と「取得できていない」は別物**なので、`prepareCallHierarchy` が応答しなかった変更シンボルには `Symbol.edgesMeasured: false` を付け、`analyze` が件数を stderr に出す（原則 2）。
 
-**引数か戻り型が `@JvmInline value class` の関数は、呼び出し関係に一切出てこない**（戻り型は実測 6/6）:
+**引数か戻り型が `@JvmInline value class` の関数（JVM 名が mangled になる関数）は、kotlin-lsp 271.3588.0 から呼び出し関係に出る**（2026-12-08 実測）。それより前の版（263.4702.0〜271.2085.0）では `prepareCallHierarchy` が `[]` を返し、呼び出し関係に一切出てこなかった（戻り型は 2026-09-22 に実測 6/6）:
 
-| 宣言 | 戻り型 | `prepareCallHierarchy` |
+| 宣言 | 戻り型 | `prepareCallHierarchy`（271.2085.0 まで） |
 |---|---|---|
 | `Order.total()` | `Money`（value class） | `[]` |
 | `Money.plus` / `minus` / `times` / `compareTo` | value class のメンバー | `[]` |
@@ -1249,9 +1249,16 @@ unavailable になる場合と理由の文:
 | `ApplyDiscountUseCase.execute(...)` | `Order` | 1 件 |
 | `OrderRepositoryImpl.save(Order)` | なし（Unit） | 1 件 |
 
-`Order.total()` は `OrderTest` から実際に呼ばれているのに、呼ぶ側の `outgoingCalls` にも出ない。
+`Order.total()` は `OrderTest` から実際に呼ばれているのに、呼ぶ側の `outgoingCalls` にも出なかった。原因は JVM 名の mangling（value class を引数か戻り型に持つ関数は JVM 名に接尾辞が付く）で、`@JvmName` を付ければ答えた（2026-11-15、271.2085.0 で引数・戻り型の両方を実測）。
 
-原因は JVM 名の mangling（value class を引数か戻り型に持つ関数は JVM 名に接尾辞が付く）で、`@JvmName` を付ければ答える（2026-11-15、kotlin-lsp 271.2085.0 で引数・戻り型の両方を実測）。`textDocument/references` は応答するので、**この関数への呼び出し（incoming）は references から補う**（2026-11-16）。参照の位置を囲っている宣言（関数・コンストラクタ、無ければプロパティ、クラスの順に内側から）を呼ぶ側にして `kind: 'call'` の辺にする。呼ぶ側の名前はファイルの `package` 行 + 宣言の名前の連なりで、call hierarchy の item と同じ FQ 名になる（本文が読めないファイルの位置は捨てる）。テストファイルからの参照は、囲っているのが変更したテスト関数のときだけ `kind: 'test'` にする（通常の `incomingCalls` がテストを返さないのと揃える）。references が 0 件でも測れているので `edgesMeasured: true`、references を測っていないときだけ `false` のまま。クラスやプロパティの hunk は補わない。**この関数から出ていく呼び出しは測れないまま**（相手が変わっていない関数なら辺にならない）。base の呼び出し関係（流れの地図の ①）も、答えなかった関数だけ references を聞いて同じように補う。
+271.3588.0 での実測（2026-12-08。試す用の Kotlin + Spring Boot リポジトリの `src/main` 全体。関数 210 件、うち value class を引数か戻り型に持つもの 63 件）:
+
+- `prepareCallHierarchy` は 63 件すべてに答える。空だったのはプロパティの getter 10 件だけで、value class とは関係しない
+- `outgoingCalls`: 63 件の本体にある呼び出し 77 か所（意味トークンの関数名に `definition` を聞いて数えた）のうち、出ないのは 2 か所。どちらも呼び先は value class を持たない companion の関数（`SubscriptionResponse.from` など）
+- `incomingCalls`: 呼ぶ側が value class を持つ関数の呼び出し 77 組のうち、出ないのは 0 組（呼ばれる側が value class を持つ 40 組、持たない 37 組）
+- 同じリポジトリの PR 2 件を解析しても、呼び出し関係を取得できなかったのはクラスとプロパティだけだった（関数は 0 件）。value class の ID を取るサービス関数から、変わっていないリポジトリへの線（`InvoiceLookupService.findDetail` → `SubscriptionRepository.findById`）は head と base の両方に出る
+
+**references からの補い（2026-11-16）は残す**。`prepareCallHierarchy` が答えなかった関数への呼び出し（incoming）を `textDocument/references` から作る。参照の位置を囲っている宣言（関数・コンストラクタ、無ければプロパティ、クラスの順に内側から）を呼ぶ側にして `kind: 'call'` の辺にする。呼ぶ側の名前はファイルの `package` 行 + 宣言の名前の連なりで、call hierarchy の item と同じ FQ 名になる（本文が読めないファイルの位置は捨てる）。テストファイルからの参照は、囲っているのが変更したテスト関数のときだけ `kind: 'test'` にする（通常の `incomingCalls` がテストを返さないのと揃える）。references が 0 件でも測れているので `edgesMeasured: true`、references を測っていないときだけ `false` のまま。クラスやプロパティの hunk は補わない。base の呼び出し関係（流れの地図の ①）も、答えなかった関数だけ references を聞いて同じように補う。271.3588.0 では答えない関数がほぼ無いので、この補いはほとんど働かない。**答えなかった関数から出ていく呼び出しは補わない**。271.3588.0 では起きないので、関数の本体の名前に `definition` を聞いて組む方法は作らなかった（2026-12-08）。版が戻って起きたら、相手が変わっていない関数への辺が無くなる。
 
 そのほか辺にならないもの: 演算子（`subtotal - discount`）、インスタンスのプロパティの読み取り（`order.discount`）、コンストラクタ（`Order(...)`）。**companion のプロパティの読み取り（`Money.Companion.ZERO`）は辺として出る**。
 

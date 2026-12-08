@@ -4,9 +4,9 @@
 // 2026-09-22 に kotlin-lsp 263.4702.0 で実測した形:
 // - CallHierarchyItem の name は "Order.applyDiscount(DiscountCommand)"、detail はパッケージ。繋げば FQ 名になる
 // - 引数の型は name の括弧の中にもあるが、引数名が無い。hover のシグネチャなら引数も戻り型も取れるので、辺ラベルは hover から取る
-// - 引数か戻り型が @JvmInline value class の関数は JVM 名が mangled になり、prepareCallHierarchy が [] を返す（戻り型は 2026-09-22 に実測 6/6、
-//   引数と戻り型の両方を 2026-11-15 に kotlin-lsp 271.2085.0 で実測。@JvmName を付ければ答える）。references は応答するので、
-//   その関数への呼び出し（incoming）は references から組む（fallbackCalls）。出ていく呼び出しは測れないまま。
+// - 引数か戻り型が @JvmInline value class の関数は JVM 名が mangled になり、kotlin-lsp 271.2085.0 までは prepareCallHierarchy が [] を返した
+//   （@JvmName を付ければ答えた）。271.3588.0 では答える（2026-12-08 実測。設計書 9.6）。答えなかった関数への呼び出し（incoming）は
+//   references から組む（fallbackCalls）。出ていく呼び出しは補わない（271.3588.0 では起きない）。
 //   「呼ばれていない」と「測れていない」は別物なので、references も無かった変更シンボルには edgesMeasured: false を付ける（原則 2）
 // - incomingCalls はテストからの呼び出しを返さない。テストの辺はテスト側の outgoingCalls から作る（kind: 'test' は cli が付ける）
 import type { Edge, Hunk, Symbol as OndinaSymbol, SymbolKind } from '../model.js';

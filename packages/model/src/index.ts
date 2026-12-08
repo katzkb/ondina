@@ -99,7 +99,7 @@ export interface Symbol {
   testCount?: number;
   /**
    * 呼び出し関係を測れたか（9 章）。true = callHierarchy が答えた / false = 答えなかった / 欄なし = LSP を動かしていない。
-   * kotlin-lsp は戻り型が value class の関数を呼び出し関係に出さないので、「呼ばれていない」と「測れていない」を分ける（原則 2）
+   * 言語サーバーが呼び出し関係を答えない関数がある（kotlin-lsp 271.2085.0 までの value class の関数など。設計書 9.6）ので、「呼ばれていない」と「測れていない」を分ける（原則 2）
    */
   edgesMeasured?: boolean;
   /**
