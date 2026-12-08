@@ -450,7 +450,7 @@ kbd{font:500 10.5px var(--mono);padding:0 4px;margin-left:4px;border:1px solid c
 .diff.fv-body.pl .o{opacity:.5}
 .fv-body .mrow{display:contents}
 .fv-body .ln{position:relative}
-.mplus{position:absolute;left:2px;top:50%;transform:translateY(-50%);width:17px;height:17px;border-radius:4px;border:0;padding:0;background:var(--accent);color:var(--on-accent);font:600 12px/17px var(--sans);text-align:center;cursor:pointer;opacity:0}
+.mplus{position:absolute;left:2px;top:2px;width:17px;height:17px;border-radius:4px;border:0;padding:0;background:var(--accent);color:var(--on-accent);font:600 12px/17px var(--sans);text-align:center;cursor:pointer;opacity:0}
 .fv-body.uni .mrow:hover .mplus,.mplus:focus-visible{opacity:1}
 /* GitHub の差分に出ない行の聞くだけの印（メモは書けない。2026-10-22。見本を比べて決めた） */
 .mplus.ask{background:var(--panel);border:1.5px dashed var(--accent);color:var(--accent);line-height:14px}
