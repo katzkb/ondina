@@ -473,12 +473,12 @@ kbd{font:500 10.5px var(--mono);padding:0 4px;margin-left:4px;border:1px solid c
 .mbox .ma{display:flex;gap:6px;justify-content:flex-end;padding:0 10px 8px}
 .box.memos .mbox{margin-top:6px}
 /* 差分一覧のメモ（3.4）: 統合は行（.diff.uni）に、左右は片側の 2 つのセルを .mside（display: contents）で束ねて、重ねた所に「+」。
-   メモの行は統合が全幅、左右はその行の側の列の下（2026-10-06。見本を比べて決めた）。差分の外のメモはヘッダにオレンジのボタン */
-.vrow .diff .ln{position:relative}
+   メモの行は統合が全幅、左右はその行の側の列の下（2026-10-06。見本を比べて決めた）。差分の外のメモはヘッダにオレンジのボタン。要求コースの差分は行が .erow なので、同じ決まりを当てる（2026-12-08） */
+:is(.vrow,.erow) .diff .ln{position:relative}
 .diff.sbs .mside{display:contents}
-.vrow .diff.uni:hover .mplus,.diff.sbs .mside:hover .mplus{opacity:1}
-.vrow .diff .msel,.vrow .diff .ln.msel{background:color-mix(in srgb,var(--accent) 16%,var(--panel))}
-.vrow .diff .cd.msel{box-shadow:inset 3px 0 0 var(--accent)}
+:is(.vrow,.erow) .diff.uni:hover .mplus,.diff.sbs .mside:hover .mplus{opacity:1}
+:is(.vrow,.erow) .diff .msel,:is(.vrow,.erow) .diff .ln.msel{background:color-mix(in srgb,var(--accent) 16%,var(--panel))}
+:is(.vrow,.erow) .diff .cd.msel{box-shadow:inset 3px 0 0 var(--accent)}
 .dmemo{font-family:var(--sans);white-space:normal;background:var(--panel)}
 .dmemo.uni{display:flex;flex-direction:column;gap:6px;padding:4px 16px 8px 104px}
 .dmemo.sbs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
