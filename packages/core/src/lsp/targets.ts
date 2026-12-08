@@ -28,6 +28,9 @@ export const PROBE_TARGET_LIMIT = 3;
 /** LSP の SymbolKind のうち呼べるもの。6 = Method、12 = Function */
 export const CALLABLE_SYMBOL_KINDS: readonly number[] = [6, 12];
 
+/** LSP の SymbolKind の 7 = Property */
+const PROPERTY_SYMBOL_KIND = 7;
+
 /** 呼び出し関係を持ちやすい順。数が小さいほど先に試す */
 const KIND_ORDER: Record<Kind, number> = { core: 0, test: 1, none: 2, ripple: 3 };
 
@@ -83,17 +86,23 @@ export function findDeclarationPosition(symbols: readonly DocumentSymbol[], name
 }
 
 export function findProbePosition(symbols: readonly DocumentSymbol[], name: string): Position | undefined {
-  return findCallablePositions(symbols, name)[0];
+  // プロパティは含めない: 呼び出し元が無いと準備完了の判定が 'no-edge' になり、起動が待たされる
+  const found = findByName(symbols, name);
+  if (found === undefined) return undefined;
+  if (CALLABLE_SYMBOL_KINDS.includes(found.kind)) return found.selectionRange.start;
+  return callables(found.children ?? [])[0];
 }
 
 /**
  * name の宣言の中の呼べる宣言の位置を全部（深さ優先の順）。宣言そのものが呼べればそれ 1 つ。
  * クラス丸ごとの hunk で最初の関数だけ聞くと、2 つ目以降の関数からの呼び出しが線にならない（2026-11-05。新しいクラスが差分の無い相手を呼ぶ形）
+ * hunk の宣言そのものがプロパティのときも、その名前の位置を 1 つ返す。kotlin-lsp はそこで call hierarchy に答え、
+ * incoming に読んでいる関数を返す（2026-12-08 に kotlin-lsp 271.3588.0 で実測。#48）。クラスの中のプロパティは含めない。
  */
 export function findCallablePositions(symbols: readonly DocumentSymbol[], name: string): Position[] {
   const found = findByName(symbols, name);
   if (found === undefined) return [];
-  if (CALLABLE_SYMBOL_KINDS.includes(found.kind)) return [found.selectionRange.start];
+  if (CALLABLE_SYMBOL_KINDS.includes(found.kind) || found.kind === PROPERTY_SYMBOL_KIND) return [found.selectionRange.start];
   return callables(found.children ?? []);
 }
 
