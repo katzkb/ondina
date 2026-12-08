@@ -4,8 +4,8 @@
 // 2026-09-22 の実測で分かった注意点:
 // - documentSymbol はバッククォートを外した名前を返す（`persists discount` → persists discount）。
 //   突き合わせは core の symbolName が外す
-// - prepareCallHierarchy は [] を返すことがある（引数か戻り型が @JvmInline value class の関数。JVM 名が mangled になる。
-//   2026-11-15 に kotlin-lsp 271.2085.0 で実測。@JvmName で直る）。probes には item 無しで残し、
+// - prepareCallHierarchy は [] を返すことがある（kotlin-lsp 271.2085.0 までは、引数か戻り型が @JvmInline value class の関数。
+//   JVM 名が mangled になる。271.3588.0 では答える。2026-12-08 実測）。probes には item 無しで残し、
 //   その関数への呼び出しは references から core が組む（callsOnly でも references を聞く）
 // - incomingCalls はテストからの呼び出しを返さない。テストの辺はテスト側の outgoingCalls から作る
 import { statSync, writeFileSync } from 'node:fs';
