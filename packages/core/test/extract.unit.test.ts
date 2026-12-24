@@ -63,6 +63,42 @@ describe('extractHunks: 境界ケース', () => {
   });
 });
 
+describe('extractHunks: ファイル hunk の +/- の行が行単位の差分と一致する', () => {
+  const short = ['plugins {', '    id("a")', '}', '', 'group = "g"', '', 'dependencies {', '    implementation("x")', '}'];
+  const long = ['plugins {', '    id("a")', '    id("b")', '}', '', 'group = "g"', '', 'dependencies {', '    implementation("x")', '    implementation("y")', '}'];
+  const between = [' }', ' ', ' group = "g"', ' ', ' dependencies {', '     implementation("x")'];
+
+  it('離れた 2 か所への追加だけなら、間の行は変わらない行のまま', async () => {
+    const hunks = await kt(short, long, 'build.gradle.kts');
+    expect(hunks.map((h) => [h.symbolKind, h.lnOld, h.lnNew, h.lines])).toEqual([['file', 3, 3, ['+    id("b")', ...between, '+    implementation("y")']]]);
+  });
+
+  it('離れた 2 か所の削除だけなら、間の行は変わらない行のまま', async () => {
+    const hunks = await kt(long, short, 'build.gradle.kts');
+    expect(hunks.map((h) => [h.symbolKind, h.lnOld, h.lnNew, h.lines])).toEqual([['file', 3, 3, ['-    id("b")', ...between, '-    implementation("y")']]]);
+  });
+
+  it('旧側は先頭の import だけ、新側は末尾にも import が増えたとき、間の import は変わらない行のまま', async () => {
+    const hunks = await kt(
+      ['package p', '', 'import a.A', 'import b.B', 'import c.C', '', 'class K'],
+      ['package p', '', 'import a.X', 'import b.B', 'import c.C', 'import d.D', '', 'class K'],
+    );
+    expect(hunks.map((h) => [h.symbolKind, h.lnOld, h.lnNew, h.lines])).toEqual([
+      ['file', 3, 3, ['-import a.A', '+import a.X', ' import b.B', ' import c.C', '+import d.D']],
+    ]);
+  });
+
+  it('旧側は末尾の import だけ、新側は先頭にも import が増えたとき、間の import は変わらない行のまま', async () => {
+    const hunks = await kt(
+      ['package p', '', 'import b.B', 'import c.C', 'import d.D', '', 'class K'],
+      ['package p', '', 'import a.A', 'import b.B', 'import c.C', 'import d.X', '', 'class K'],
+    );
+    expect(hunks.map((h) => [h.symbolKind, h.lnOld, h.lnNew, h.lines])).toEqual([
+      ['file', 3, 3, ['+import a.A', ' import b.B', ' import c.C', '-import d.D', '+import d.X']],
+    ]);
+  });
+});
+
 describe('extractHunks: importsOnly（package と import の行だけが変わったファイル hunk）', () => {
   it('import の追加だけなら立つ', async () => {
     const hunks = await kt(['package p', '', 'import a.A', '', 'class K'], ['package p', '', 'import a.A', 'import a.B', '', 'class K']);
