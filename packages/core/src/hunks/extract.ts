@@ -9,6 +9,7 @@
 // - 共通の親宣言が無い（トップレベルどうし）ならファイル hunk に格上げする
 // - 入れ子になった hunk は外側の hunk に統合する
 // - 宣言の外側（package / import / トップレベルコメント）の変更は 1 ファイルにつき 1 つのファイル hunk にまとめる
+// - ファイル hunk の範囲は旧側と新側で同じ区間にそろえる（別々に決めると、間の変わっていない行が '+' / '-' になる）
 // - 空白だけの行の変更は hunk を作らない
 // - Kotlin 以外のファイルはファイル単位で 1 hunk
 // - ファイル hunk は、変わった行が package・import・空行だけなら importsOnly を立てる（構文木で決める。コメントや @file: は含めない）
@@ -17,7 +18,7 @@ import { changedLines } from './changed-lines.js';
 import { ancestorChain, collectDeclarations, declarationAt, type DeclarationKind, type DeclarationTree } from './declarations.js';
 import { headerLines } from './header-lines.js';
 import { parseKotlin } from './kotlin-parser.js';
-import { changeBlocks, splitLines, unifiedLines, type ChangeBlock } from './line-diff.js';
+import { alignedRange, changeBlocks, splitLines, unifiedLines, unifiedRange, type ChangeBlock } from './line-diff.js';
 import { hunkId } from './stable-id.js';
 
 export interface ChangedFile {
@@ -174,26 +175,16 @@ async function extractKotlinHunks(file: ChangedFile): Promise<SemanticHunk[]> {
     });
   }
 
-  const fileRange = (side: Side): Range | undefined => {
-    const points = [
-      ...outsideLines[side],
-      ...fileMembers[side].flatMap((fq) => {
-        const d = trees[side].byFqName.get(fq);
-        return d === undefined ? [] : [d.startLine, d.endLine];
-      }),
-    ];
-    return points.length === 0 ? undefined : { start: Math.min(...points), end: Math.max(...points) };
-  };
-  const oldFile = fileRange('old');
-  const newFile = fileRange('new');
-  if (oldFile !== undefined || newFile !== undefined) {
-    const hunk = fileHunk(
-      file.path,
-      'kotlin',
-      oldFile?.start ?? insertionPoint(blocks, 'old', newFile!.start),
-      newFile?.start ?? insertionPoint(blocks, 'new', oldFile!.start),
-      unifiedLines(slice(oldLines, oldFile), slice(newLines, newFile)),
-    );
+  const fileLines = (side: Side): number[] => [
+    ...outsideLines[side],
+    ...fileMembers[side].flatMap((fq) => {
+      const d = trees[side].byFqName.get(fq);
+      return d === undefined ? [] : [d.startLine, d.endLine];
+    }),
+  ];
+  const range = alignedRange(blocks, { old: fileLines('old'), new: fileLines('new') });
+  if (range !== undefined) {
+    const hunk = fileHunk(file.path, 'kotlin', range.oldStart, range.newStart, unifiedRange(oldLines, newLines, blocks, range));
     const headers: Record<Side, Set<number>> = { old: headerLines(parsed.old), new: headerLines(parsed.new) };
     const changed = changedLines(hunk);
     const onlyHeaders = (side: Side, numbers: number[]): boolean => numbers.every((l) => headers[side].has(l) || lines[side][l - 1]?.trim() === '');
