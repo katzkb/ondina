@@ -53,6 +53,7 @@ export function alignedRange(blocks: readonly ChangeBlock[], lines: { old: reado
   if (spans.length === 0) return undefined;
   const oldEnd = Math.max(...spans.map((s) => s.oldEnd));
   const newEnd = Math.max(...spans.map((s) => s.newEnd));
+  // 片側に指定した行が無いと裏返しの範囲のまま残るので、空の範囲（start = end + 1、挿入位置）に直す
   return {
     oldStart: Math.min(oldEnd + 1, ...spans.map((s) => s.oldStart)),
     oldEnd,

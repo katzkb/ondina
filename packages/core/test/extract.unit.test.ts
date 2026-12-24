@@ -97,6 +97,11 @@ describe('extractHunks: ファイル hunk の +/- の行が行単位の差分と
       ['file', 3, 3, ['+import a.A', ' import b.B', ' import c.C', '-import d.D', '+import d.X']],
     ]);
   });
+
+  it('消した import と同じ場所に宣言を足したとき、ファイル hunk の lnNew はその場所の先頭を指す', async () => {
+    const hunks = await kt(['package p', '', 'import a.A', '', 'fun k() = 0'], ['package p', '', 'class New {', '    val x = 1', '}', '', 'fun k() = 0']);
+    expect(hunks.filter((h) => h.symbolKind === 'file').map((h) => [h.lnOld, h.lnNew, h.lines])).toEqual([[3, 3, ['-import a.A']]]);
+  });
 });
 
 describe('extractHunks: importsOnly（package と import の行だけが変わったファイル hunk）', () => {
