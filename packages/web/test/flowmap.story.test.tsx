@@ -63,4 +63,35 @@ describe('FlowMap（筋書きあり）', () => {
     // 線は全部で 8 本（ステップに入る 5 本 + 入らない 3 本から、根の入口を含む）
     expect(container.querySelectorAll('.fm-ar.past').length).toBeGreaterThanOrEqual(3 + 3);
   });
+
+  // scrollIntoView は外側の欄まで動かし、読む前の案内が途中から始まっていた
+  it('今の箱が枠の外なら、地図の枠だけを動かして箱を真ん中に。見えている向きは動かさない。ページは動かさない', async () => {
+    const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+    const intoView = vi.fn();
+    const moved: { el: Element; to: ScrollToOptions }[] = [];
+    const proto = HTMLElement.prototype; // setup.ts が scrollTo と寸法をここに置いている
+    const old = { into: proto.scrollIntoView, to: proto.scrollTo, rect: proto.getBoundingClientRect };
+    proto.scrollIntoView = intoView;
+    proto.scrollTo = function (this: HTMLElement, to?: ScrollToOptions | number) {
+      moved.push({ el: this, to: to as ScrollToOptions });
+    } as typeof proto.scrollTo;
+    // 枠は 1000 x 400。箱は右の外（横だけはみ出す）
+    proto.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.classList.contains('fm-scroll')) return rect(100, 50, 1000, 400);
+      if (this.classList.contains('fm-box')) return rect(1500, 100, 200, 60);
+      return rect(0, 0, 0, 0);
+    };
+    try {
+      const { container } = render(<FlowMap {...props('llm', 1)} />);
+      await waitFor(() => expect(moved.length).toBeGreaterThan(0));
+      expect(moved.every((m) => m.el === container.querySelector('.fm-scroll'))).toBe(true);
+      // 箱の真ん中 1600 を枠の真ん中 600 へ
+      expect(moved.at(-1)!.to).toMatchObject({ left: 1000, top: 0 });
+      expect(intoView).not.toHaveBeenCalled();
+    } finally {
+      proto.scrollIntoView = old.into;
+      proto.scrollTo = old.to;
+      proto.getBoundingClientRect = old.rect;
+    }
+  });
 });
