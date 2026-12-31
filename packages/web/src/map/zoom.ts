@@ -12,3 +12,9 @@ export function clampZoom(zoom: number): number {
 export function wheelZoom(zoom: number, deltaY: number): number {
   return clampZoom(zoom * Math.exp(-Math.min(25, Math.max(-25, deltaY)) / 100));
 }
+
+/** 箱を枠の真ん中へ寄せるのに動かす量（1 つの向き）。箱が全部見えていれば 0 */
+export function centerShift(viewStart: number, viewEnd: number, start: number, end: number): number {
+  if (start >= viewStart && end <= viewEnd) return 0;
+  return (start + end) / 2 - (viewStart + viewEnd) / 2;
+}

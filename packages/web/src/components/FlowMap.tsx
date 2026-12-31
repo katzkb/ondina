@@ -15,7 +15,7 @@ import { stepCode } from '../map/flowmap/code.js';
 import { along, flowLayout, midOf, moveMs, returnPath, snapSpeed, SPEED_MAX, SPEED_MIN, SPEED_SNAP, stepMs, type FlowLayout, type Pt } from '../map/flowmap/layout.js';
 import { outsideOf } from '../map/flowmap/outside.js';
 import { allCalls, callInCourse, curStep, flowSteps, inStage, pickFlow, scoped, statusCounts, stopsOf, type FlowStep, type Scope, type Stage } from '../map/flowmap/steps.js';
-import { clampZoom, wheelZoom } from '../map/zoom.js';
+import { centerShift, clampZoom, wheelZoom } from '../map/zoom.js';
 import { fitScale, REQ_MAP_MAX_H } from '../requirementMap.js';
 import { sentences } from '../text.js';
 import { Key } from './Key.js';
@@ -354,13 +354,22 @@ function MapBody({ L, flow, facts, steps, i, stage, sel, speed, play, req, dispa
   }
   const lastPath = curPaths[curPaths.length - 1];
   const end = lastPath ? lastPath[lastPath.length - 1]! : null;
-  // 今のステップの箱が見える所まで地図を送る（段を替えたとき・コースを選んだときも）
+  // 今のステップの箱が枠の外なら、地図の中だけを動かして真ん中へ（段を替えたとき・コースを選んだときも）。
+  // scrollIntoView は使わない。外側の欄まで動かし、コースの読む前の案内が途中から始まってしまう
   const bodyRef = useRef<HTMLDivElement>(null);
   const hereKey = [...hereBoxes].join('|');
   useEffect(() => {
-    if (req) return; // 小さい形は全体が見えている。呼ぶと真ん中の欄までスクロールする
-    const el = bodyRef.current?.parentElement?.querySelector<HTMLElement>('.fm-box.cur');
-    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', ...(reducedMotion() ? {} : { behavior: 'smooth' }) });
+    if (req) return; // 小さい形は全体が見えている
+    const view = bodyRef.current?.closest<HTMLElement>('.fm-scroll');
+    const el = view?.querySelector<HTMLElement>('.fm-box.cur');
+    if (!view || !el) return;
+    const v = view.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    view.scrollTo?.({
+      left: view.scrollLeft + centerShift(v.left, v.right, b.left, b.right),
+      top: view.scrollTop + centerShift(v.top, v.bottom, b.top, b.bottom),
+      ...(reducedMotion() ? {} : { behavior: 'smooth' }),
+    });
   }, [hereKey, stage, i]);
   return (
     <>
