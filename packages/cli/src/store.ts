@@ -12,7 +12,7 @@
 // - 待っている AI の印: .ondina/local/waiting/<pid>（`comments wait` が待つ間だけ置く。返した直後に、待っている AI がいるかを画面に返す）
 // key は PR 番号か 'local'、sha は 40 桁の hex に限る（パスに使うので形を検査する）
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { carryReview, onGithubDiff } from '@ondina/core';
 import type { Analysis, AnalysisSummary, AskEntry, AskLog, AskPlace, CommentDraft, CommentsInput, ReviewState, UiSettings, WorkspaceRecord } from '@ondina/model';
@@ -72,6 +72,36 @@ export function keyDir(repo: string, key: string): string {
   return path.join(key === 'local' ? repo : mainWorktree(repo), '.ondina', key);
 }
 
+const PR_START = '{\n  "pr": {\n';
+const PR_END = '\n  }';
+const HEAD_BYTES = 64 * 1024;
+
+/**
+ * 解析のファイルの先頭にある pr だけを読む。解析は 1 件で数 MB あり、一覧のたびに全部を JSON として読むと、解析が増えるほど画面の最初の表示が遅くなる（issue #58）。
+ * analyze は pr を先頭に、字下げ 2 で書く。文字列の中の改行は \n と書かれるので、字下げ 2 の閉じ括弧の行が最初に出た所が pr の終わり。
+ * この形でなければ全部を読む
+ */
+function readPr(file: string): Analysis['pr'] | undefined {
+  const fd = openSync(file, 'r');
+  try {
+    let head = Buffer.alloc(0);
+    for (;;) {
+      const chunk = Buffer.alloc(HEAD_BYTES);
+      const n = readSync(fd, chunk, 0, HEAD_BYTES, head.length);
+      if (n === 0) break;
+      // 区切りは ASCII なのでバイトのまま探す（文字の途中で切れても壊れない）。前の塊との境目をまたぐ分だけ戻る
+      const from = Math.max(PR_START.length - 1, head.length - PR_END.length);
+      head = Buffer.concat([head, chunk.subarray(0, n)]);
+      if (!head.subarray(0, PR_START.length).equals(Buffer.from(PR_START))) break;
+      const end = head.indexOf(PR_END, from);
+      if (end !== -1) return (JSON.parse(`${head.toString('utf8', 0, end + PR_END.length)}}`) as Pick<Analysis, 'pr'>).pr;
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return readJson<Analysis>(file)?.pr;
+}
+
 /** repo の local と、元のフォルダの PR 番号の解析 */
 export function listAnalyses(repo: string): AnalysisSummary[] {
   const prRoot = path.join(mainWorktree(repo), '.ondina');
@@ -86,10 +116,10 @@ export function listAnalyses(repo: string): AnalysisSummary[] {
       const headSha = name.replace(/\.json$/, '');
       if (!name.endsWith('.json') || !isSha(headSha)) continue;
       const file = path.join(dir, name);
-      const analysis = readJson<Analysis>(file);
-      if (!analysis) continue;
-      const prUrl = key !== 'local' && remote ? prUrlFromRemote(remote, analysis.pr.number) : undefined;
-      out.push({ key, headSha, pr: analysis.pr, mtime: statSync(file).mtimeMs, repoName, ...(prUrl ? { prUrl } : {}) });
+      const pr = readPr(file);
+      if (!pr) continue;
+      const prUrl = key !== 'local' && remote ? prUrlFromRemote(remote, pr.number) : undefined;
+      out.push({ key, headSha, pr, mtime: statSync(file).mtimeMs, repoName, ...(prUrl ? { prUrl } : {}) });
     }
   }
   return out.sort((a, b) => b.mtime - a.mtime);
