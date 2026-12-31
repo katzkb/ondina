@@ -27,6 +27,10 @@ describe('listAnalyses', () => {
     expect(list[0]!.prUrl).toBeUndefined();
   });
 
+  it('analyze が書くファイルは pr が先頭で字下げ 2（一覧が先頭だけを読める形）', () => {
+    expect(readFileSync(path.join(repo, '.ondina', 'local', `${headSha}.json`), 'utf8').startsWith('{\n  "pr": {\n')).toBe(true);
+  });
+
   it('新しい順に並び、sha の形をしていないファイルや state/ は無視する', () => {
     const dir = path.join(repo, '.ondina', '7');
     mkdirSync(path.join(dir, 'state'), { recursive: true });
@@ -39,6 +43,24 @@ describe('listAnalyses', () => {
     utimesSync(path.join(dir, `${other}.json`), old, old);
     const list = listAnalyses(repo);
     expect(list.map((a) => a.key)).toEqual(['local', '7']);
+  });
+
+  it('先頭の pr だけを読む（解析が増えても一覧が遅くならない）。長い本文も、2 バイト以上の文字も、本文の中の括弧も崩れない', () => {
+    const dir = path.join(repo, '.ondina', '8');
+    mkdirSync(dir, { recursive: true });
+    try {
+      // 1 回に読む量（64KB）をまたぐ長さ。1 文字ずらした 3 本で、3 バイトの文字の途中にも必ず切れ目が来る
+      const prs = ['', 'a', 'ab'].map((pad, i) => ({ number: 8, title: '題', base: 'main', head: 'b', headSha: String(i + 1).repeat(40), baseSha: 'd'.repeat(40), body: `${pad}${'あ\n  },\n  "hunks": "}'.repeat(8000)}` }));
+      for (const pr of prs) {
+        const text = JSON.stringify({ pr, hunks: [] }, null, 2);
+        // pr より後ろを壊しておく。全部を読んでいれば JSON として読めない
+        writeFileSync(path.join(dir, `${pr.headSha}.json`), text.slice(0, text.lastIndexOf('"hunks"')) + '壊れた続き');
+      }
+      const got = listAnalyses(repo).filter((a) => a.key === '8');
+      expect(got.map((a) => a.pr).sort((a, b) => a.headSha.localeCompare(b.headSha))).toEqual(prs);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('origin が GitHub なら PR の URL を付ける（local には付けない）', () => {

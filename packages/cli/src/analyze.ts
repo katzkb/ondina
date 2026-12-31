@@ -361,6 +361,7 @@ async function runAnalysis(
   };
   mkdirSync(dir, { recursive: true });
   const cachePath = path.join(dir, `${refs.headSha}.json`);
+  // 一覧は先頭の pr だけを読む（store.ts の readPr）。pr を先頭に、字下げ 2 で書く
   writeFileSync(cachePath, JSON.stringify(analysis, null, 2) + '\n');
   return { analysis, cachePath, warnings, info };
 }
